@@ -1,0 +1,5 @@
+[functions.create-salon-manager]
+verify_jwt = true
+
+[functions.update-salon-credentials]
+verify_jwt = true

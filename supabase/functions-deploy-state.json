@@ -1,0 +1,13 @@
+{
+  "projectId": "72019199",
+  "functions": {
+    "create-salon-manager": {
+      "hasChanged": false,
+      "hash": "6e9efdc44c926b7910851a7050284224e07cee70e156c167298caa2262f59426"
+    },
+    "update-salon-credentials": {
+      "hasChanged": false,
+      "hash": "6e87d1617e5aa93c2219c2f614c19304ca6b76efea60cb175d53bd35533cca96"
+    }
+  }
+}
