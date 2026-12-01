@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase, PRODUCT_NAMES, type Salon, type Consumption, type Distribution } from '@/lib/supabase';
+import { supabase, PRODUCT_NAMES, LOYALTY_THRESHOLD, type Salon, type Consumption, type Distribution, type Client } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import SalesTracker from '@/components/salon/SalesTracker';
 import SaleProductReceiptsCard from '@/components/salon/SaleProductReceiptsCard';
+import SalonOrdering from '@/components/salon/SalonOrdering';
+import ClientLoyaltyCard from '@/components/salon/ClientLoyaltyCard';
 import {
-  FlaskConical, LogOut, Droplets, Package, Plus, Loader2, Trash2, Calendar,
+  FlaskConical, LogOut, Droplets, Package, Plus, Loader2, Calendar,
   CheckCircle2, Clock,
 } from 'lucide-react';
 
@@ -13,11 +15,13 @@ export default function SalonDashboard() {
   const [salon, setSalon] = useState<Salon | null>(null);
   const [consumptions, setConsumptions] = useState<Consumption[]>([]);
   const [distributions, setDistributions] = useState<Distribution[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
   const [totalDistributedMl, setTotalDistributedMl] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [amountMl, setAmountMl] = useState('');
   const [clientName, setClientName] = useState('');
+  const [responsibleName, setResponsibleName] = useState('');
   const [productName, setProductName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -51,6 +55,13 @@ export default function SalonDashboard() {
       .eq('salon_id', profile.salon_id)
       .order('consumed_at', { ascending: false });
     setConsumptions((consData as Consumption[]) || []);
+
+    const { data: clientsData } = await supabase
+      .from('clients')
+      .select('*')
+      .eq('salon_id', profile.salon_id)
+      .order('name');
+    setClients((clientsData as Client[]) || []);
     setLoading(false);
   }, [profile?.salon_id]);
 
@@ -75,6 +86,7 @@ export default function SalonDashboard() {
     if (ml > productStock) { setError(`Stock insuffisant pour ${productName}. Stock actuel: ${productStock} ml`); return; }
 
     if (!clientName.trim()) { setError('Veuillez saisir le nom du client'); return; }
+    if (!responsibleName.trim()) { setError('Veuillez saisir le nom du responsable du salon'); return; }
 
     setSaving(true);
     const { data: userData } = await supabase.auth.getUser();
@@ -84,6 +96,7 @@ export default function SalonDashboard() {
       product_name: productName,
       recorded_by: userData.user?.id ?? null,
       client_name: clientName.trim(),
+      responsible_name: responsibleName.trim(),
     });
     setSaving(false);
 
@@ -92,6 +105,7 @@ export default function SalonDashboard() {
     } else {
       setAmountMl('');
       setClientName('');
+      setResponsibleName('');
       setProductName('');
       setShowForm(false);
       loadData();
@@ -106,26 +120,6 @@ export default function SalonDashboard() {
       .eq('id', distId);
     if (updateError) {
       setError(updateError.message);
-    } else {
-      loadData();
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Supprimer cet enregistrement ?')) return;
-    const { error: delError } = await supabase.from('consumptions').delete().eq('id', id);
-    if (delError) {
-      setError(delError.message);
-    } else {
-      loadData();
-    }
-  };
-
-  const handleDeleteDistribution = async (id: string) => {
-    if (!confirm('Supprimer cette distribution ?')) return;
-    const { error: delError } = await supabase.from('distributions').delete().eq('id', id);
-    if (delError) {
-      setError(delError.message);
     } else {
       loadData();
     }
@@ -257,6 +251,19 @@ export default function SalonDashboard() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                      Nom du responsable du salon
+                    </label>
+                    <input
+                      type="text"
+                      value={responsibleName}
+                      onChange={(e) => setResponsibleName(e.target.value)}
+                      required
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50 transition"
+                      placeholder="Ex: Karim Bensalem"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
                       Bouteille utilisée
                     </label>
                     <select
@@ -323,11 +330,11 @@ export default function SalonDashboard() {
                     <thead className="bg-slate-50 text-slate-600">
                       <tr>
                         <th className="text-left px-5 py-3 font-medium">Client</th>
+                        <th className="text-left px-5 py-3 font-medium">Responsable</th>
                         <th className="text-left px-5 py-3 font-medium">Bouteille</th>
                         <th className="text-left px-5 py-3 font-medium">Date</th>
                         <th className="text-left px-5 py-3 font-medium">Heure</th>
                         <th className="text-left px-5 py-3 font-medium">Quantité</th>
-                        <th className="text-right px-5 py-3 font-medium">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -336,6 +343,7 @@ export default function SalonDashboard() {
                           <td className="px-5 py-3 font-medium text-slate-900">
                             {c.client_name}
                           </td>
+                          <td className="px-5 py-3 text-slate-700">{c.responsible_name ?? <span className="text-slate-400">—</span>}</td>
                           <td className="px-5 py-3 text-slate-700">{c.product_name ?? <span className="text-slate-400">—</span>}</td>
                           <td className="px-5 py-3 text-slate-700">
                             {new Date(c.consumed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
@@ -349,24 +357,15 @@ export default function SalonDashboard() {
                               {c.amount_ml} ml
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-right">
-                            <button
-                              onClick={() => handleDelete(c.id)}
-                              className="text-slate-300 hover:text-red-500 transition"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot className="bg-slate-50 border-t border-slate-200">
                       <tr>
-                        <td className="px-5 py-3 font-semibold text-slate-700" colSpan={4}>Total ({filteredConsumptions.length})</td>
+                        <td className="px-5 py-3 font-semibold text-slate-700" colSpan={5}>Total ({filteredConsumptions.length})</td>
                         <td className="px-5 py-3 font-semibold text-slate-700">
                           {filteredConsumptions.reduce((s, c) => s + c.amount_ml, 0)} ml
                         </td>
-                        <td className="px-5 py-3"></td>
                       </tr>
                     </tfoot>
                   </table>
@@ -430,6 +429,15 @@ export default function SalonDashboard() {
             {/* Retail product sales */}
             <SalesTracker salonId={profile.salon_id} />
 
+            <SalonOrdering salonId={profile.salon_id} salonName={salon?.name ?? ''} />
+
+            <ClientLoyaltyCard
+              salonId={profile.salon_id}
+              clients={clients}
+              consumptions={consumptions}
+              onChange={loadData}
+            />
+
             <SaleProductReceiptsCard salonId={profile.salon_id} />
 
             {/* Distributions received — table */}
@@ -452,7 +460,6 @@ export default function SalonDashboard() {
                         <th className="text-left px-5 py-3 font-medium">Date de réception</th>
                         <th className="text-left px-5 py-3 font-medium">Reçu par</th>
                         <th className="text-right px-5 py-3 font-medium">Statut</th>
-                        <th className="text-right px-5 py-3 font-medium">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -482,7 +489,7 @@ export default function SalonDashboard() {
                               : <span className="text-slate-400">—</span>}
                           </td>
                           <td className="px-5 py-3 text-right">
-                            {d.received ? (
+                          {d.received ? (
                               <span className="inline-flex items-center gap-1 text-emerald-600 text-xs font-medium">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Confirmé
                               </span>
@@ -494,12 +501,6 @@ export default function SalonDashboard() {
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Confirmer
                               </button>
                             )}
-                          </td>
-                          <td className="px-5 py-3 text-right">
-                            <button onClick={() => handleDeleteDistribution(d.id)} aria-label="Supprimer la distribution"
-                              className="text-slate-300 hover:text-red-500 transition">
-                              <Trash2 className="w-4 h-4" />
-                            </button>
                           </td>
                         </tr>
                       ))}
@@ -513,7 +514,6 @@ export default function SalonDashboard() {
                         <td className="px-5 py-3 font-semibold text-slate-700">
                           {(distributions.reduce((s, d) => s + d.bottles, 0) * 1000).toLocaleString('fr-FR')} ml
                         </td>
-                        <td className="px-5 py-3"></td>
                         <td className="px-5 py-3"></td>
                         <td className="px-5 py-3"></td>
                         <td className="px-5 py-3"></td>

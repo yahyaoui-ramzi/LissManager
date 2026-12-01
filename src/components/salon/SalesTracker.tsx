@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase, SALES_PRODUCT_NAMES, type Sale } from '@/lib/supabase';
-import { Plus, Loader2, Trash2, ShoppingBag } from 'lucide-react';
+import { Plus, Loader2, ShoppingBag } from 'lucide-react';
 
 export default function SalesTracker({ salonId }: { salonId: string }) {
   const [sales, setSales] = useState<Sale[]>([]);
@@ -48,13 +48,6 @@ export default function SalesTracker({ salonId }: { salonId: string }) {
       setShowForm(false);
       loadSales();
     }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Supprimer cette vente ?')) return;
-    const { error: delError } = await supabase.from('sales').delete().eq('id', id);
-    if (delError) setError(delError.message);
-    else loadSales();
   };
 
   const totalsByProduct = Array.from(
@@ -136,10 +129,6 @@ export default function SalesTracker({ salonId }: { salonId: string }) {
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="text-sm font-semibold text-slate-900">x{s.quantity}</span>
-                  <button onClick={() => handleDelete(s.id)} aria-label="Supprimer la vente"
-                    className="text-slate-300 hover:text-red-500 transition">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
             ))}

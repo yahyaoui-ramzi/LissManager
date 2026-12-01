@@ -47,6 +47,7 @@ export type Consumption = {
   consumed_at: string;
   recorded_by: string | null;
   client_name: string;
+  responsible_name: string | null;
   product_name: ProductName | null;
 };
 
@@ -100,3 +101,25 @@ export type Sale = {
   sold_at: string;
   recorded_by: string | null;
 };
+
+export type Client = {
+  id: string;
+  salon_id: string;
+  name: string;
+  phone: string | null;
+  gifts_given: number;
+  created_at: string;
+};
+
+export type ProductOrder = {
+  id: string;
+  salon_id: string;
+  product_type: 'keratin' | 'sale';
+  product_name: string;
+  quantity: number;
+  status: 'pending' | 'delivered' | 'cancelled';
+  created_at: string;
+  updated_at: string;
+};
+
+export const LOYALTY_THRESHOLD = 4;

@@ -7,12 +7,14 @@ import SalesTab from '@/components/admin/SalesTab';
 import SaleProductDistributionTab from '@/components/admin/SaleProductDistributionTab';
 import ConsumptionsTab from '@/components/admin/ConsumptionsTab';
 import ProductStockBreakdown from '@/components/admin/ProductStockBreakdown';
+import SalonOrdersTab from '@/components/admin/SalonOrdersTab';
 import {
   FlaskConical, LogOut, Package, TrendingDown, Droplets, Users, Plus, Trash2,
   Loader2, Store, Calendar, X, UserCheck, CheckCircle2, Clock, ShoppingBag,
+  ShoppingCart, AlertTriangle,
 } from 'lucide-react';
 
-type Tab = 'overview' | 'distributions' | 'consumptions' | 'sale_distributions' | 'managers' | 'history' | 'recap' | 'sales';
+type Tab = 'overview' | 'orders' | 'distributions' | 'consumptions' | 'sale_distributions' | 'managers' | 'history' | 'recap' | 'sales';
 
 export default function AdminDashboard() {
   const { profile, signOut } = useAuth();
@@ -100,6 +102,7 @@ export default function AdminDashboard() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
           {([
             ['overview', 'Vue d\'ensemble', TrendingDown],
+            ['orders', 'Commandes', ShoppingCart],
             ['distributions', 'Distributions', Package],
             ['consumptions', 'Consommations', Droplets],
             ['sale_distributions', 'Produits de vente', ShoppingBag],
@@ -127,6 +130,7 @@ export default function AdminDashboard() {
         ) : (
           <>
             {tab === 'overview' && <OverviewTab salons={salons} totalDistributed={totalDistributed} totalConsumed={totalConsumed} totalStock={totalStock} distributions={distributions} consumptions={consumptions} />}
+            {tab === 'orders' && <SalonOrdersTab salons={salons} />}
             {tab === 'consumptions' && <ConsumptionsTab salons={salons} consumptions={consumptions} onChange={loadData} />}
             {tab === 'distributions' && <DistributionsTab salons={salons} distributions={distributions} onChange={loadData} />}
             {tab === 'sale_distributions' && <SaleProductDistributionTab salons={salons} />}
@@ -159,6 +163,7 @@ function OverviewTab({ salons, totalDistributed, totalConsumed, totalStock, dist
         <p className="text-sm text-slate-500 capitalize">{today}</p>
         <h2 className="text-2xl font-bold text-slate-900 mt-1">Vue d'ensemble</h2>
       </div>
+      <LowStockAlert salons={salons} distributions={distributions} consumptions={consumptions} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard icon={Package} label="Total distribué" value={`${fmtL(totalDistributed)} L`} color="blue" />
         <StatCard icon={Droplets} label="Total consommé" value={`${fmtL(totalConsumed)} L`} color="amber" />
@@ -197,6 +202,56 @@ function OverviewTab({ salons, totalDistributed, totalConsumed, totalStock, dist
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── Low stock alert ───
+function LowStockAlert({ salons, distributions, consumptions }: {
+  salons: SalonWithStats[];
+  distributions: Distribution[];
+  consumptions: Consumption[];
+}) {
+  const fmtL = (ml: number) => (ml / 1000).toFixed(2);
+  const LOW_ML = 500;
+
+  const alerts = salons.flatMap((s) =>
+    PRODUCT_NAMES.map((name) => {
+      const distributedMl = distributions
+        .filter((d) => d.salon_id === s.id && d.product_name === name)
+        .reduce((sum, d) => sum + d.bottles * 1000, 0);
+      const consumedMl = consumptions
+        .filter((c) => c.salon_id === s.id && c.product_name === name)
+        .reduce((sum, c) => sum + c.amount_ml, 0);
+      const remainingMl = distributedMl - consumedMl;
+      return { salon: s.name, product: name, remainingMl };
+    })
+  ).filter((a) => a.remainingMl < LOW_ML)
+   .sort((a, b) => a.remainingMl - b.remainingMl);
+
+  if (alerts.length === 0) return null;
+
+  return (
+    <div className="bg-red-50 border border-red-200 rounded-xl p-5">
+      <div className="flex items-center gap-2 mb-3">
+        <AlertTriangle className="w-5 h-5 text-red-600" />
+        <h3 className="font-semibold text-red-900">
+          Alerte stock bas — {alerts.length} produit(s) à recommander
+        </h3>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {alerts.map((a, i) => (
+          <div key={i} className="flex items-center justify-between bg-white rounded-lg border border-red-100 px-3 py-2 text-sm">
+            <span className="font-medium text-slate-900">{a.salon}</span>
+            <span className="text-slate-600 text-right">
+              {a.product} · <span className="font-semibold text-red-600">{a.remainingMl <= 0 ? 'Épuisé' : `${fmtL(a.remainingMl)} L restant`}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-red-700 mt-3">
+        Un produit est en alerte en dessous de {LOW_ML} ml restants. Les salons peuvent aussi vous envoyer des commandes depuis leur interface.
+      </p>
     </div>
   );
 }
